@@ -105,15 +105,17 @@ Before shipping your own app, change these:
 | ----------------------- | ----------------------------------------------------- |
 | `package.json`          | `name`, `version`                                     |
 | `capacitor.config.ts`   | `appId`, `appName`                                    |
+| `electron-builder.yml`  | `appId`, `productName`, `copyright`                   |
 | `src/app/layout.tsx`    | `metadata` (`title`, `description`)                   |
 | `src/app/page.tsx`      | Replace the starter screen with your own              |
 
 ## Develop (web)
 
 ```bash
-npm run dev     # http://localhost:3000
-npm run lint    # ESLint (Next.js + TypeScript rules)
-npm run build   # static export into out/
+npm run dev        # http://localhost:3000
+npm run lint       # ESLint (Next.js + TypeScript rules)
+npm run typecheck  # Next.js route typegen + TypeScript check
+npm run build      # static export into out/
 ```
 
 ## Desktop (Electron)
@@ -136,7 +138,7 @@ npm run electron:start   # production build (out/) + Electron window
 # Build for current platform (unpacked, for testing)
 npm run electron:pack
 
-# Build installers for all supported platforms
+# Build installers for the current platform
 npm run electron:dist
 
 # Build only for specific platforms
@@ -262,10 +264,11 @@ Notes:
 | `npm run dev`                | Next.js dev server on http://localhost:3000     |
 | `npm run build`              | Static export into `out/`                       |
 | `npm run lint`               | ESLint (Next.js + TypeScript rules)             |
+| `npm run typecheck`          | Next.js route typegen + `tsc --noEmit`          |
 | `npm run electron:dev`       | Next dev server + Electron window with HMR      |
 | `npm run electron:start`     | Production build + Electron window              |
 | `npm run electron:pack`      | Build unpacked Electron app (current platform)  |
-| `npm run electron:dist`      | Build installers for all platforms              |
+| `npm run electron:dist`      | Build installers for the current platform       |
 | `npm run electron:dist:win`  | Build Windows installers (`.exe`)               |
 | `npm run electron:dist:mac`  | Build macOS installers (`.dmg`, `.zip`)         |
 | `npm run electron:dist:linux`| Build Linux installers (`.AppImage`, `.deb`)    |
@@ -279,16 +282,18 @@ Notes:
 ## Project structure
 
 ```
-src/app/            Next.js App Router pages, layout and global styles
-electron/main.mjs   Electron main process
+src/app/             Next.js App Router pages, layout and global styles
+src/components/      Shared UI components (e.g. runtime platform badge)
+src/lib/platform.ts  SSR-safe runtime detection (Web, Electron, Android, iOS)
+electron/main.mjs    Electron main process
 electron-builder.yml Electron packaging configuration
-capacitor.config.ts Capacitor (Android/iOS) configuration
-next.config.ts      Static export + Tailwind/Turbopack config
-public/             Static assets
-assets/             Icon/splash sources for @capacitor/assets & Electron (create when needed)
-out/                Build output consumed by Electron and Capacitor (generated)
-dist/               Packaged installers from electron-builder (generated)
-android/ ios/       Generated native projects (not committed)
+capacitor.config.ts  Capacitor (Android/iOS) configuration
+next.config.ts       Static export + Tailwind/Turbopack config
+public/              Static assets
+assets/              Icon/splash sources for @capacitor/assets & Electron (create when needed)
+out/                 Build output consumed by Electron and Capacitor (generated)
+dist/                Packaged installers from electron-builder (generated)
+android/ ios/        Generated native projects (not committed)
 ```
 
 ## How each target works
@@ -302,9 +307,11 @@ android/ ios/       Generated native projects (not committed)
 - In dev it loads the Next dev server (`ELECTRON_START_URL`, set by `electron:dev`).
 - Otherwise it serves `out/` through a custom `app://bundle/` scheme, which keeps the absolute
   `/_next/...` asset URLs and client-side routing working.
-- The window is sandboxed with `contextIsolation` on and `nodeIntegration` off, and it has
-  **no File/Edit/View/Window menu bar** (`Menu.setApplicationMenu(null)`).
-- External links open in the system browser instead of new Electron windows.
+- The window is sandboxed with `contextIsolation` on and `nodeIntegration` off, matches the
+  OS light/dark theme background on launch, enforces a single-instance lock, and hides the menu
+  bar on Windows/Linux (while keeping standard App/Edit/Window shortcuts on macOS).
+- External links (both `target="_blank"` and in-window navigations) open in the system browser
+  instead of leaving or replacing the Electron app window.
 - Static file resolution refuses anything outside `out/`.
 
 Add IPC by introducing a `preload` script (`webPreferences.preload`) when you need Node access

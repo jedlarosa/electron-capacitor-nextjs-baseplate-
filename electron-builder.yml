@@ -1,6 +1,6 @@
 appId: com.example.mobilesoftware
 productName: Mobile Software
-copyright: "Copyright © 2025"
+copyright: "Copyright © 2026"
 directories:
   output: dist
   buildResources: assets
@@ -8,6 +8,11 @@ files:
   - "out/**/*"
   - "electron/**/*"
   - "package.json"
+  # The renderer is pre-bundled into `out/` and `electron/main.mjs` uses only
+  # Node built-ins + Electron. Excluding `node_modules` avoids shipping Next.js
+  # and Capacitor packages inside the desktop installer. Remove this line if
+  # you add runtime npm dependencies imported by `electron/`.
+  - "!node_modules/**/*"
 asar: true
 extraMetadata:
   main: electron/main.mjs
@@ -16,11 +21,9 @@ win:
     - target: nsis
       arch:
         - x64
-        - ia32
     - target: portable
       arch:
         - x64
-        - ia32
 mac:
   target:
     - target: dmg
