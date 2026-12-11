@@ -48,10 +48,14 @@ desktop and what Capacitor packages into the Android and iOS shells.
 - **Static export by default.** `output: "export"` means no Node server is required at runtime,
   which is what makes the desktop and mobile shells possible.
 - **Desktop-grade Electron shell.** Sandboxed renderer, `contextIsolation` on, `nodeIntegration`
-  off, no menu bar, and a custom `app://bundle/` protocol so Next.js absolute asset paths and
-  client-side routing survive inside a packaged app.
-- **Mobile-ready Capacitor config.** `webDir` already points at `out/`, with scripts for syncing,
+  off, single-instance lock, theme-aware launch background, external link handling, and a custom
+  `app://bundle/` protocol so Next.js absolute asset paths and client-side routing survive inside
+  a packaged app.
+- **Mobile-ready Capacitor config.** `webDir` already points at `out/`, `viewportFit: "cover"`
+  and a `.safe-area` utility handle notches/edge-to-edge screens, and scripts handle syncing,
   generating native projects, and building icons/splashes.
+- **Runtime platform detection.** Built-in SSR-safe helpers (`src/lib/platform.ts`) to branch
+  behavior across Web, Electron, Android, and iOS.
 - **Typed and linted.** TypeScript strict mode, ESLint flat config with Next.js core-web-vitals
   and TypeScript rules, Tailwind CSS 4 for styling.
 - **No lock-in.** No packaging service, no proprietary runtime — just Node, Electron and
@@ -73,7 +77,7 @@ desktop and what Capacitor packages into the Android and iOS shells.
 | UI         | [React](https://react.dev) 19                              |
 | Styling    | [Tailwind CSS](https://tailwindcss.com) 4                  |
 | Language   | [TypeScript](https://www.typescriptlang.org) 5 (strict)    |
-| Desktop    | [Electron](https://www.electronjs.org) 45                  |
+| Desktop    | [Electron](https://www.electronjs.org) 45 + [electron-builder](https://www.electron.build) 26 |
 | Mobile     | [Capacitor](https://capacitorjs.com) 8 (`core`, `android`, `ios`) |
 | Linting    | ESLint 9 (flat config) + `eslint-config-next`              |
 | Asset gen  | `@capacitor/assets`                                        |
@@ -149,11 +153,15 @@ npm run electron:dist:linux  # Linux: .AppImage + .deb
 
 Output goes to `dist/`. Each platform target produces:
 
-| Platform | Formats |
-|----------|---------|
-| Windows  | NSIS installer (`.exe`), portable (`.exe`) |
-| macOS    | DMG (`.dmg`), ZIP (`.zip`) |
-| Linux    | AppImage (`.AppImage`), DEB (`.deb`) |
+| Platform | Formats | Architectures |
+|----------|---------|---------------|
+| Windows  | NSIS installer (`.exe`), portable (`.exe`) | `x64` |
+| macOS    | DMG (`.dmg`), ZIP (`.zip`) | `x64`, `arm64` |
+| Linux    | AppImage (`.AppImage`), DEB (`.deb`) | `x64`, `arm64` |
+
+> **Lean bundles:** `electron-builder.yml` excludes `node_modules/**/*` because `out/` is
+> pre-bundled and `electron/main.mjs` only uses Electron and Node built-ins. If you add runtime
+> npm packages imported by `electron/`, remove `!node_modules/**/*` from `electron-builder.yml`.
 
 **Requirements for signed/notarized builds:**
 
@@ -318,7 +326,18 @@ Add IPC by introducing a `preload` script (`webPreferences.preload`) when you ne
 from the renderer.
 
 **Mobile.** Capacitor points `webDir` at `out/`. `npm run mobile:sync` rebuilds the export and
-copies it into the generated native projects, which then run it in a WebView.
+copies it into the generated native projects, which then run it in a WebView. `src/app/layout.tsx`
+sets `viewportFit: "cover"` and `src/app/globals.css` provides a `.safe-area` utility for notched
+and edge-to-edge screens.
+
+**Platform detection.** Use `@/lib/platform` in client components to adapt UI or behavior per
+target:
+
+```ts
+import { getPlatform, isElectron, isNativeMobile } from "@/lib/platform";
+
+const platform = getPlatform(); // "web" | "electron" | "android" | "ios"
+```
 
 ## Static export caveats
 
